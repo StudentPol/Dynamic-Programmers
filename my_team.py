@@ -122,8 +122,8 @@ class ReflexCaptureAgent(CaptureAgent):
                 if not a.is_pacman and a.get_position() is not None and a.scared_timer <= 2]
 
     # CODE: A* Cells next to a ghost cost more, so the path avoids them.
-    # Returns only the first action (we search again every turn), or None if there is
-    # no path or it costs max_cost or more (it goes next to a ghost).
+    # Returns only the first action, or None if there is
+    # no path or it costs max_cost or more.
     def a_star_first_action(self, game_state, goals, max_cost=float('inf')):
         walls = game_state.get_walls()
         ghosts = self.get_dangerous_ghosts(game_state)
@@ -144,7 +144,7 @@ class ReflexCaptureAgent(CaptureAgent):
         while not fringe.is_empty():
             pos, first_action, cost = fringe.pop()
             if cost != best_cost[pos]:
-                continue  # an older, more expensive copy of this cell
+                continue  
             if pos in goals:
                 return first_action if cost < max_cost else None
             for action, (dx, dy) in [(Directions.NORTH, (0, 1)), (Directions.SOUTH, (0, -1)),
@@ -166,7 +166,7 @@ class OffensiveReflexAgent(ReflexCaptureAgent):
   but it is by no means the best or only way to build an offensive agent.
   """
 
-    # CODE: before the reflex choice, decide if we go home or look for a free entrance
+    # CODE: before the reflex choice, decide if we go home or not, and if we go home, which entrance to use
     def choose_action(self, game_state):
         my_state = game_state.get_agent_state(self.index)
         my_pos = my_state.get_position()
@@ -174,11 +174,20 @@ class OffensiveReflexAgent(ReflexCaptureAgent):
         food_list = self.get_food(game_state).as_list()
         ghosts = self.get_dangerous_ghosts(game_state)
 
+        # CODE: on our side we are a ghost, so if we see an invader we eat it first
+        if not my_state.is_pacman and my_state.scared_timer == 0:
+            enemies = [game_state.get_agent_state(i) for i in self.get_opponents(game_state)]
+            invaders = [a.get_position() for a in enemies if a.is_pacman and a.get_position() is not None]
+            if len(invaders) > 0:
+                action = self.a_star_first_action(game_state, invaders)
+                if action is not None:
+                    return action
+
         if carrying > 0:
             dist_home = min([self.get_maze_distance(my_pos, b) for b in self.boundary])
             ghost_dist = min([self.get_maze_distance(my_pos, g) for g in ghosts], default=99)
             scared_time = min([game_state.get_agent_state(i).scared_timer for i in self.get_opponents(game_state)])
-            low_time = game_state.data.timeleft // 4 <= dist_home + 5  # our moves left (+5 for detours)
+            low_time = game_state.data.timeleft // 4 <= dist_home + 5  
             danger = ghost_dist <= max(2, min(5, carrying))
             # carrying enough, unless every enemy stays scared longer than the trip home
             enough = carrying >= 5 + dist_home // 2 and scared_time <= dist_home + 5
@@ -187,7 +196,7 @@ class OffensiveReflexAgent(ReflexCaptureAgent):
                 if action is not None:
                     return action
 
-        # A ghost guards our way in: reach the food through an entrance far from it
+        # A ghost guards our way in, reach the food through an entrance far from it
         if not my_state.is_pacman and len(food_list) > 2 and len(ghosts) > 0:
             action = self.a_star_first_action(game_state, food_list, max_cost=100)
             if action is not None:
