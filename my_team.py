@@ -54,7 +54,7 @@ class ReflexCaptureAgent(CaptureAgent):
         self.start = game_state.get_agent_position(self.index)
         CaptureAgent.register_initial_state(self, game_state)
 
-        # Create: the border cells of our half (food is scored when we reach one of them)
+        # CODE: the border cells of our half (food is scored when we reach one of them)
         walls = game_state.get_walls()
         self.home_x = walls.width // 2 - 1 if self.red else walls.width // 2
         self.boundary = [(self.home_x, y) for y in range(walls.height) if not walls[self.home_x][y]]
@@ -73,8 +73,6 @@ class ReflexCaptureAgent(CaptureAgent):
         max_value = max(values)
         best_actions = [a for a, v in zip(actions, values) if v == max_value]
 
-        # Change: removed the "go back to start when food_left <= 2" rule, so the
-        # attacker delivers the food it carries and the defender keeps defending
         return random.choice(best_actions)
 
     def get_successor(self, game_state, action):
@@ -113,17 +111,17 @@ class ReflexCaptureAgent(CaptureAgent):
         """
         return {'successor_score': 1.0}
 
-    # Create: True if the cell is on our half (there ghosts cannot eat us)
+    # CODE: True if the cell is on our half (there ghosts cannot eat us)
     def is_home(self, pos):
         return pos[0] <= self.home_x if self.red else pos[0] >= self.home_x
 
-    # Create: positions of the visible enemy ghosts that can eat us (not scared)
+    # CODE: positions of the visible enemy ghosts that can eat us (not scared)
     def get_dangerous_ghosts(self, game_state):
         enemies = [game_state.get_agent_state(i) for i in self.get_opponents(game_state)]
         return [a.get_position() for a in enemies
                 if not a.is_pacman and a.get_position() is not None and a.scared_timer <= 2]
 
-    # Create: A* (search lab). Cells next to a ghost cost more, so the path avoids them.
+    # CODE: A* Cells next to a ghost cost more, so the path avoids them.
     # Returns only the first action (we search again every turn), or None if there is
     # no path or it costs max_cost or more (it goes next to a ghost).
     def a_star_first_action(self, game_state, goals, max_cost=float('inf')):
@@ -168,7 +166,7 @@ class OffensiveReflexAgent(ReflexCaptureAgent):
   but it is by no means the best or only way to build an offensive agent.
   """
 
-    # Create: before the reflex choice, decide if we go home or look for a free entrance
+    # CODE: before the reflex choice, decide if we go home or look for a free entrance
     def choose_action(self, game_state):
         my_state = game_state.get_agent_state(self.index)
         my_pos = my_state.get_position()
@@ -210,7 +208,7 @@ class OffensiveReflexAgent(ReflexCaptureAgent):
             min_distance = min([self.get_maze_distance(my_pos, food) for food in food_list])
             features['distance_to_food'] = min_distance
 
-        # Create: avoid being eaten and getting close to ghosts (multiagent lab)
+        # CODE: avoid being eaten and getting close to ghosts (multiagent lab)
         my_pos = successor.get_agent_state(self.index).get_position()
         ghosts = self.get_dangerous_ghosts(game_state)
         if my_pos == self.start:
@@ -243,7 +241,7 @@ class DefensiveReflexAgent(ReflexCaptureAgent):
     such an agent.
     """
 
-    # Create: choose where to go when no invader is visible
+    # CODE: choose where to go when no invader is visible
     def choose_action(self, game_state):
         # If some of our food disappeared, an invader is there: go to that spot
         previous = self.get_previous_observation()
@@ -279,12 +277,12 @@ class DefensiveReflexAgent(ReflexCaptureAgent):
             dists = [self.get_maze_distance(my_pos, a.get_position()) for a in invaders]
             features['invader_distance'] = min(dists)
 
-            # Create: if we are scared the invader can eat us, so follow it from 2 cells away
+            # CODE: if we are scared the invader can eat us, so follow it from 2 cells away
             if my_state.scared_timer > 0:
                 features['invader_distance'] = 0
                 features['scared_distance'] = abs(min(dists) - 2)
         else:
-            # Create: no invader in sight, go to the target (eaten food or border)
+            # CODE: no invader in sight, go to the target (eaten food or border)
             features['target_distance'] = self.get_maze_distance(my_pos, self.target)
 
         if action == Directions.STOP: features['stop'] = 1
